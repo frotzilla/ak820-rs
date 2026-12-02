@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
 - Windows: commands through the 2.4 GHz receiver no longer fail with "the 2.4 GHz receiver did not
   answer". The app now opens the receiver's interface 3 even when Windows lists interface 4 first
   (#9, thanks @SergeyYashnik).
+- Linux: keys remapped to F13-F24 did nothing on the wired AK820 Pro, because its USB descriptor
+  only declares key codes up to `0x65`. `./install.sh --hid-bpf` installs a HID-BPF fix
+  (`udev/hid-bpf/`), and the CLI and GUI warn when it is missing. The 2.4G receiver and Bluetooth
+  were not affected.
 
 ## [0.5.1] - 2026-11-08
 
