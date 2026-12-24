@@ -53,11 +53,12 @@ jobs:
       - name: Package
         run: |
           dir="ak820-$VERSION-linux-x86_64"
-          mkdir -p "$dir/assets" "$dir/packaging/linux" "$dir/udev"
+          mkdir -p "$dir/assets" "$dir/packaging/linux" "$dir/udev/hid-bpf"
           cp target/release/ak820 target/release/ak820-gui install.sh README.md README.it.md LICENSE "$dir/"
           cp assets/icon.png assets/icon-*.png "$dir/assets/"
           cp packaging/linux/ak820.desktop "$dir/packaging/linux/"
           cp udev/70-ajazz-ak820.rules "$dir/udev/"
+          cp udev/hid-bpf/0010-Ajazz__AK820-Pro.bpf.c udev/hid-bpf/README.md "$dir/udev/hid-bpf/"
           tar -czf "$dir.tar.gz" "$dir"
       - uses: actions/upload-artifact@v7.0.2
         with:

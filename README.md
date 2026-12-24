@@ -73,7 +73,7 @@ To build from source you need [Rust](https://rustup.rs). On Linux, the easiest w
 ```bash
 ./install.sh            # build and install into ~/.local (adds "AK820 Pro" to the app menu)
 ./install.sh --udev     # same, plus the udev rule for permissions (asks for your password)
-./install.sh --hid-bpf  # only the fix for F13-F24 on the wired AK820 Pro (see below)
+./install.sh --hid-bpf  # only build and install the F13-F24 fix for the wired AK820 Pro (see below)
 ./install.sh --uninstall
 ```
 
@@ -106,8 +106,11 @@ then unplug and replug the keyboard. `libudev` is required (present on every sys
 
 Keys remapped to F13-F24 do nothing over the cable: the keyboard's USB descriptor only
 declares key codes up to `0x65`, so the kernel drops them. The 2.4G receiver and Bluetooth
-are not affected. `./install.sh --hid-bpf` installs a small HID-BPF fix (needs `udev-hid-bpf`);
-see [`udev/hid-bpf/README.md`](udev/hid-bpf/README.md). The CLI and the GUI warn when
+are not affected. The fix is in udev-hid-bpf itself, so once your distribution's
+`udev-hid-bpf` package includes it, installing that package is all you need. Until then,
+`./install.sh --hid-bpf` builds the same small HID-BPF fix from source and installs it (needs
+`udev-hid-bpf`, clang and the udev-hid-bpf headers); see
+[`udev/hid-bpf/README.md`](udev/hid-bpf/README.md). The CLI and the GUI warn when
 you remap to F13-F24 and the fix is missing.
 
 ### Windows

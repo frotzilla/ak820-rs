@@ -7,10 +7,12 @@
 #   icons     -> ~/.local/share/icons/hicolor/*/apps/ak820.png
 # Options:
 #   --udev       also install the udev rule (asks for the sudo password)
-#   --hid-bpf    install only the HID-BPF fix that lets F13-F24 work on the wired
-#                AK820 Pro on Linux (needs udev-hid-bpf; asks for the sudo password)
+#   --hid-bpf    build and install only the HID-BPF fix that lets F13-F24 work on the
+#                wired AK820 Pro on Linux (needs udev-hid-bpf, clang and the udev-hid-bpf
+#                headers, see udev/hid-bpf/README.md; asks for the sudo password)
 #   --uninstall  remove everything installed by this script (including the HID-BPF fix)
 set -eu
+START_DIR=$(pwd)
 cd "$(dirname "$0")"
 
 BIN="${XDG_BIN_HOME:-$HOME/.local/bin}"
@@ -26,11 +28,40 @@ refresh() {
 }
 
 if [ "${1:-}" = "--hid-bpf" ]; then
+    # Built from udev/hid-bpf/0010-Ajazz__AK820-Pro.bpf.c every time: no prebuilt binary
+    # is shipped. The headers come from a udev-hid-bpf source checkout (UDEV_HID_BPF_SRC).
     if ! command -v udev-hid-bpf >/dev/null; then
         echo "udev-hid-bpf is not installed (Arch: pacman -S udev-hid-bpf; see udev/hid-bpf/README.md)." >&2
         exit 1
     fi
-    sudo udev-hid-bpf install --force udev/hid-bpf/0010-Ajazz__AK820-Pro.bpf.o
+    for tool in clang llvm-strip; do
+        if ! command -v "$tool" >/dev/null; then
+            echo "$tool is needed to build the HID-BPF fix (Arch: pacman -S clang llvm)." >&2
+            exit 1
+        fi
+    done
+    if [ ! -f /usr/include/bpf/bpf_tracing.h ]; then
+        echo "libbpf headers are missing (Arch: pacman -S libbpf; Debian/Ubuntu: apt install libbpf-dev)." >&2
+        exit 1
+    fi
+    case "${UDEV_HID_BPF_SRC:-}" in
+        "" | /*) ;;
+        *) UDEV_HID_BPF_SRC="$START_DIR/$UDEV_HID_BPF_SRC" ;;
+    esac
+    HDRS="${UDEV_HID_BPF_SRC:-}/src/bpf"
+    if [ -z "${UDEV_HID_BPF_SRC:-}" ] || [ ! -f "$HDRS/hid_bpf.h" ] || [ ! -f "$HDRS/vmlinux.h" ]; then
+        echo "The udev-hid-bpf headers are needed to build the HID-BPF fix. Get them with:" >&2
+        echo "  git clone --depth 1 https://gitlab.freedesktop.org/libevdev/udev-hid-bpf.git ~/src/udev-hid-bpf" >&2
+        echo "then run:  UDEV_HID_BPF_SRC=~/src/udev-hid-bpf ./install.sh --hid-bpf" >&2
+        exit 1
+    fi
+    BUILD=$(mktemp -d)
+    trap 'rm -rf "$BUILD"' EXIT
+    OBJ="$BUILD/0010-Ajazz__AK820-Pro.bpf.o"
+    clang -std=gnu11 -fno-stack-protector -fms-extensions -Wno-microsoft-anon-tag \
+        -target bpf -O2 -g -I "$HDRS" -c udev/hid-bpf/0010-Ajazz__AK820-Pro.bpf.c -o "$OBJ"
+    llvm-strip -g "$OBJ"
+    sudo udev-hid-bpf install --force "$OBJ"
     sudo udevadm control --reload
     sudo udevadm trigger --action=add --subsystem-match=hid
     echo "HID-BPF fix installed. If F13-F24 still do nothing, unplug and replug the keyboard."

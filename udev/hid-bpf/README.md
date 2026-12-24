@@ -12,18 +12,39 @@ maximum. The 2.4G receiver (`0C45:FEFE`) and Bluetooth declare `0xFF` and work a
 report descriptor fixup that changes that single byte (`2A 65 00` -> `2A FF 00`),
 only on a 65-byte descriptor that matches exactly. Nothing is written to the keyboard.
 
-## Install
+## Prefer your distribution's udev-hid-bpf
 
-Needs a kernel with HID-BPF (6.11+) and [udev-hid-bpf](https://gitlab.freedesktop.org/libevdev/udev-hid-bpf)
-(Arch: `pacman -S udev-hid-bpf`). From the repository root:
+This fix is also in [udev-hid-bpf](https://gitlab.freedesktop.org/libevdev/udev-hid-bpf)
+itself (merged in [!266](https://gitlab.freedesktop.org/libevdev/udev-hid-bpf/-/merge_requests/266),
+`src/bpf/testing/0010-Ajazz__AK820-Pro.bpf.c`). Once your distribution ships a
+udev-hid-bpf release that includes it, just install that package: it loads the fix on
+its own and nothing here is needed. Check with:
 
 ```sh
-./install.sh --hid-bpf
+ls /usr/lib/firmware/hid/bpf/ | grep Ajazz
 ```
 
-This runs `udev-hid-bpf install` on the prebuilt `0010-Ajazz__AK820-Pro.bpf.o`, which
-copies it to `/etc/udev-hid-bpf/` and adds a udev rule, so it is loaded every time
-the keyboard is plugged in.
+The copy in this directory is only a stopgap until then. If you installed it and your
+package later ships the fix, you can remove this copy (see below). Leaving it is
+harmless: whichever copy loads second sees the already fixed descriptor and does nothing.
+
+## Install (stopgap)
+
+Needs a kernel with HID-BPF (6.11+), udev-hid-bpf (Arch: `pacman -S udev-hid-bpf`),
+clang, llvm, the libbpf headers (Arch: `pacman -S clang llvm libbpf`; Debian/Ubuntu:
+`apt install clang llvm libbpf-dev`) and a udev-hid-bpf source checkout for its headers.
+No prebuilt binary is shipped: `install.sh` builds the fix from
+`0010-Ajazz__AK820-Pro.bpf.c` each time. From the repository root:
+
+```sh
+git clone --depth 1 https://gitlab.freedesktop.org/libevdev/udev-hid-bpf.git ~/src/udev-hid-bpf
+UDEV_HID_BPF_SRC=~/src/udev-hid-bpf ./install.sh --hid-bpf
+```
+
+This compiles the fix in a temporary directory, then runs `udev-hid-bpf install` on
+the result, which copies it to `/etc/udev-hid-bpf/` and adds a udev rule, so it is
+loaded every time the keyboard is plugged in. The script stops with a message if
+clang, llvm-strip, libbpf or the udev-hid-bpf headers are missing.
 
 `./install.sh --uninstall` removes it again (with the rest of ak820), or by hand:
 
@@ -42,17 +63,19 @@ xkb names F13 `XF86Tools`, F14-F18 `XF86Launch5`-`9` and F21-F23
 `XF86TouchpadToggle`/`On`/`Off`. KDE opens System Settings on `XF86Tools` and
 desktops toggle the touchpad on F21-F23, so unbind those first if you use them.
 
-## Rebuild
+## Building by hand
 
-The `.bpf.o` is CO-RE and does not depend on the running kernel. To rebuild it you
-need clang, libbpf headers and the headers from udev-hid-bpf's `src/bpf/`:
+`install.sh` runs the same commands udev-hid-bpf uses for its own programs:
 
 ```sh
-git clone --depth 1 https://gitlab.freedesktop.org/libevdev/udev-hid-bpf.git /tmp/udev-hid-bpf
-clang -target bpf -O2 -g -D__TARGET_ARCH_x86 -I /tmp/udev-hid-bpf/src/bpf \
+clang -std=gnu11 -fno-stack-protector -fms-extensions -Wno-microsoft-anon-tag \
+      -target bpf -O2 -g -I ~/src/udev-hid-bpf/src/bpf \
       -c 0010-Ajazz__AK820-Pro.bpf.c -o 0010-Ajazz__AK820-Pro.bpf.o
 llvm-strip -g 0010-Ajazz__AK820-Pro.bpf.o
+sudo udev-hid-bpf install --force 0010-Ajazz__AK820-Pro.bpf.o
 ```
+
+The result is CO-RE and does not depend on the running kernel.
 
 ## License
 
