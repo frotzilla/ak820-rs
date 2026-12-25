@@ -559,7 +559,9 @@ fn combo(s: &str) -> Option<(u8, u8)> {
 }
 
 /// Whether a key / shortcut / `multi:` target sends a keyboard usage above `0x65`
-/// (F13-F24), which the wired AK820 Pro does not declare (see [`crate::hidfix`]).
+/// (and below the modifiers at `0xE0`), which the wired AK820 Pro does not declare
+/// (see [`crate::hidfix`]). Of the key names `ak820` knows, only F13-F24 are in
+/// that range.
 pub fn targets_extended_key(target: &str) -> bool {
     let lower = target.trim().to_ascii_lowercase();
     let keys = lower.strip_prefix("multi:").unwrap_or(&lower);

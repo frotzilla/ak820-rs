@@ -500,6 +500,10 @@ struct App {
     selected: Option<&'static str>,
     editor: TargetEditor,
     key_error: Option<String>,
+    /// Whether the kernel drops F13-F24 from a plugged-in wired AK820 Pro (see
+    /// `ak820::hidfix`). It reads sysfs, so it is refreshed when the keyboard
+    /// connects or reconnects and after a job, never while drawing.
+    extended_keys_dropped: bool,
 
     macro_sel: Option<String>,
     /// Name field of the macro editor (applied when valid).
@@ -572,6 +576,7 @@ impl App {
             selected: None,
             editor: TargetEditor::default(),
             key_error: None,
+            extended_keys_dropped: ak820::hidfix::extended_keys_dropped(),
             macro_sel: None,
             macro_name: String::new(),
             macro_error: None,
@@ -748,6 +753,7 @@ impl App {
                         }
                     }
                     self.status = s;
+                    self.extended_keys_dropped = ak820::hidfix::extended_keys_dropped();
                     if self.model.has_screen()
                         && self.settings.sync_clock_on_start
                         && !self.clock_synced
@@ -769,6 +775,7 @@ impl App {
                 Msg::Battery(b) => self.battery = Some(b),
                 Msg::Done { ok, new_state } => {
                     self.busy = false;
+                    self.extended_keys_dropped = ak820::hidfix::extended_keys_dropped();
                     if let (true, Some(s)) = (ok, new_state) {
                         self.state = s;
                         if self.resync_after_job {
@@ -1197,8 +1204,10 @@ impl App {
                 ui.colored_label(WARN, t("● changes not sent", "● modifiche non inviate"));
             }
         });
-        if let Some(w) = ak820::hidfix::warning(&self.keymap.extended_key_remaps()) {
-            ui.colored_label(WARN, w);
+        if self.extended_keys_dropped {
+            if let Some(w) = ak820::hidfix::message(&self.keymap.extended_key_remaps()) {
+                ui.colored_label(WARN, w);
+            }
         }
     }
 

@@ -36,10 +36,11 @@ pub fn extended_keys_dropped() -> bool {
     false
 }
 
-/// Message shown when `keys` (remapped key names) target F13-F24 and the wired
-/// keyboard would drop them.
-pub fn warning(keys: &[String]) -> Option<String> {
-    if keys.is_empty() || !extended_keys_dropped() {
+/// Warning for `keys` (remapped key names) that target F13-F24, or `None` when
+/// there are none. Only formats the text: the caller decides with
+/// [`extended_keys_dropped`] whether it applies.
+pub fn message(keys: &[String]) -> Option<String> {
+    if keys.is_empty() {
         return None;
     }
     Some(format!(
@@ -47,6 +48,14 @@ pub fn warning(keys: &[String]) -> Option<String> {
          installed (`./install.sh --hid-bpf`, see udev/hid-bpf/README.md). The 2.4G receiver and Bluetooth are not affected.",
         keys.join(", ")
     ))
+}
+
+/// [`message`] when a wired keyboard would drop those keys right now. Reads sysfs.
+pub fn warning(keys: &[String]) -> Option<String> {
+    if keys.is_empty() || !extended_keys_dropped() {
+        return None;
+    }
+    message(keys)
 }
 
 #[cfg(test)]
@@ -66,5 +75,12 @@ mod tests {
         d[USAGE_MAX_OFFSET + 1] = 0xFF;
         assert!(!needs_fix(&d));
         assert!(!needs_fix(&d[..40]));
+    }
+
+    #[test]
+    fn message_lists_keys() {
+        assert_eq!(message(&[]), None);
+        let m = message(&["home".into(), "fn+pgup".into()]).unwrap();
+        assert!(m.starts_with("home, fn+pgup remapped to F13-F24"));
     }
 }
